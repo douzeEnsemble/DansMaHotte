@@ -42,5 +42,9 @@
     "@swc/core": true,
     "esbuild": true,
     "workerd": true
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0",
+    "ws": "^8.23.0"
   }
 }
