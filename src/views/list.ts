@@ -11,20 +11,18 @@ import { enableDragReorder } from "../lib/dnd";
 import { enableSwipeToDelete } from "../lib/swipe";
 import { openShareModal } from "../components/shareModal";
 import { openCompactShareModal } from "../components/compactShareModal";
-import { openAccessibilityModal } from "../components/accessibilityModal";
+import { openPreferencesModal, preferencesButtonHtml } from "../components/preferencesModal";
 import { exportListState, parseImportFile, buildCompactShareUrl } from "../lib/importExport";
 import { takePendingImport } from "../lib/pendingImport";
 import { icons } from "../lib/icons";
 import { trapFocus } from "../lib/focusTrap";
 import { resolveRecipientHue } from "../lib/color";
 import { alnumCompare } from "../lib/sort";
-import { cycleThemePreference, getThemePreference, themeLabel, type ThemePreference } from "../lib/theme";
 import { cycleItemSortPreference, getItemSortPreference, itemSortLabel } from "../lib/itemSortPreference";
 import { getHideCheckedPreference, toggleHideCheckedPreference } from "../lib/hideCheckedPreference";
 import { isRecipientHidden, toggleRecipientHidden } from "../lib/hiddenRecipientsPreference";
 import { PRIVACY_HINT } from "../lib/privacyHint";
 
-const THEME_ICON: Record<ThemePreference, string> = { system: icons.themeAuto, light: icons.sun, dark: icons.moon };
 
 // Palette de teintes proposées pour la couleur manuelle d'un destinataire
 // (voir colorPaletteHtml) — un choix curé plutôt qu'un sélecteur de couleur
@@ -405,6 +403,7 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
       searchInput.value = "";
       renderRecipients();
     };
+    root.querySelector("[data-preferences]")!.addEventListener("click", openPreferencesModal);
     root.querySelector("#btn-search")!.addEventListener("click", () => {
       searchBar.hidden = !searchBar.hidden;
       if (!searchBar.hidden) searchInput.focus();
@@ -465,17 +464,12 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
         },
       });
     });
-    panel.querySelector('[data-action="theme"]')!.addEventListener("click", (e) => {
-      cycleThemePreference();
-      updateThemeMenuItem(e.currentTarget as HTMLElement);
-    });
     panel.querySelector('[data-action="item-sort"]')!.addEventListener("click", (e) => {
       cycleItemSortPreference();
       updateItemSortMenuItem(e.currentTarget as HTMLElement);
       renderRecipients();
     });
     panel.querySelector('[data-action="manage-recipients"]')!.addEventListener("click", openRecipientManager);
-    panel.querySelector('[data-action="accessibility"]')!.addEventListener("click", openAccessibilityModal);
     const clearCheckedBtn = panel.querySelector<HTMLButtonElement>('[data-action="clear-checked"]')!;
     wireConfirmClick(clearCheckedBtn, {
       armedText: "Confirmer : tout vider ?",
@@ -1250,13 +1244,12 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
           <span class="conn-dot ${isConnected ? "online" : ""}" id="conn-dot" title="${isConnected ? "Synchronisé" : "Connexion…"}"></span>
           <button class="icon-btn" id="btn-search" aria-label="Rechercher">${icons.search}</button>
           ${hideCheckedButtonHtml(getHideCheckedPreference())}
+          ${preferencesButtonHtml()}
           <button class="icon-btn" id="btn-menu" aria-label="Menu">${icons.more}</button>
           <div class="menu-panel" id="menu-panel" hidden>
             <button type="button" data-action="share"><span class="menu-item-icon">${icons.share}</span>Partager</button>
-            <button type="button" data-action="theme">${themeMenuHtml(getThemePreference())}</button>
             <button type="button" data-action="item-sort">${itemSortMenuHtml(getItemSortPreference())}</button>
             <button type="button" data-action="manage-recipients"><span class="menu-item-icon">${icons.user}</span>Gérer les personnes</button>
-            <button type="button" data-action="accessibility"><span class="menu-item-icon">${icons.accessibility}</span>Accessibilité</button>
             <button type="button" data-action="clear-checked"><span class="menu-item-icon">${icons.checkCircle}</span><span class="menu-item-label">Vider les cadeaux emballés</span></button>
           </div>
         </header>
@@ -1285,14 +1278,6 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
         <p class="list-privacy-note">${PRIVACY_HINT}</p>
       </div>
     `;
-  }
-
-  function themeMenuHtml(pref: ThemePreference): string {
-    return `<span class="menu-item-icon">${THEME_ICON[pref]}</span> Thème : ${themeLabel(pref)}`;
-  }
-
-  function updateThemeMenuItem(button: HTMLElement): void {
-    button.innerHTML = themeMenuHtml(getThemePreference());
   }
 
   function itemSortMenuHtml(pref: ReturnType<typeof getItemSortPreference>): string {
