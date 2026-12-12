@@ -100,12 +100,12 @@ Cloudflare fait tourner le Worker et le Durable Object localement.
 npm run deploy
 ```
 
-Ceci build le front (`vite build`, qui produit aussi une config Wrangler
-prête à l'emploi dans `dist/`) puis déploie avec `wrangler deploy`. Il faut
-être connecté à un compte Cloudflare (`npx wrangler login` la première
-fois), avec un bucket R2 nommé `dansmahotte-item-images` déjà créé (ou
-laisser `.github/workflows/deploy.yml` s'en charger en CI, où c'est fait
-automatiquement et sans risque à chaque déploiement).
+Ceci build le front et le Worker (`vite build`, dans `.cloudflare/output/`)
+puis déploie avec `cf deploy --prebuilt`. Il faut être connecté à un compte
+Cloudflare (`npx cf auth login` la première fois), avec un bucket R2 nommé
+`dansmahotte-item-images` déjà créé (ou laisser
+`.github/workflows/deploy.yml` s'en charger en CI, où c'est fait
+automatiquement à chaque déploiement).
 
 ## Déployer sur GitHub Pages
 
@@ -152,7 +152,7 @@ src/                Application front (vue Accueil / vue Liste, composants,
                     utilitaires : websocket, drag & drop, stockage local…)
 e2e/                Tests fonctionnels Playwright (parcours principal, sync
                     temps réel multi-appareils)
-wrangler.json       Configuration Cloudflare (Durable Object, bucket R2,
+cloudflare.config.ts  Configuration Cloudflare (Durable Object, bucket R2,
                     rate limiter, assets SPA)
 ```
 
