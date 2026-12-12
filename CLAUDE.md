@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Design
+
+L'apparence suit la famille douzeEnsemble, dont la référence est le `DESIGN.md` du dépôt `Website` : neutres communs, un seul accent (sarcelle, `--accent` / `--primary` dans `src/style.css`), titres en Bricolage Grotesque auto-hébergée (`src/fonts/`), cartes à filet supérieur, boutons pilule (rempli pour la seule action principale), préférences en bas à droite, monogramme « dE » sur l'accueil (`public/monogramme.svg`). Une couleur se déclare une seule fois avec `light-dark()`.
+
 ## Project
 
 DansMaHotte is a real-time shared Christmas gift list app, on the same model as the sibling project KoiKiManke (shared grocery list): fully hosted on Cloudflare (Workers + Durable Objects, no external database). Comments and commit messages in this codebase are in French; keep that convention when editing existing files.
