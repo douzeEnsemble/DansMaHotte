@@ -10,15 +10,15 @@ DansMaHotte is a real-time shared Christmas gift list app, on the same model as 
 
 ```bash
 npm run dev            # vite dev — front + Worker in one process (workerd), at http://localhost:5173
-npm run build          # typecheck, then vite build (client + worker bundle into dist/)
-npm run deploy         # build, then wrangler deploy to Cloudflare
+npm run build          # typecheck, then vite build (client + worker bundle into .cloudflare/output/)
+npm run deploy         # build, then cf deploy to Cloudflare
 npm run lint           # oxlint --deny-warnings
 npm run typecheck      # tsc --noEmit against tsconfig.worker.json, then tsconfig.client.json
 npm run test           # vitest run (unit tests, once)
 npm run test:watch     # vitest, watch mode
 npm run test:coverage  # vitest run --coverage — enforces 100% on the files it covers (see below)
 npm run test:e2e       # playwright test, against a vite dev server it starts itself
-npm run cf-typegen     # regenerate Cloudflare env types from wrangler.json
+npm run cf-typegen     # generate Cloudflare types into .cloudflare/types (the Worker keeps its hand-written Env)
 ```
 
 Running a single test:
@@ -30,7 +30,9 @@ npx playwright test e2e/interface.spec.ts    # one e2e file
 npx playwright test e2e/interface.spec.ts -g "nom du test"
 ```
 
-There are two separate `tsconfig` projects (`tsconfig.worker.json` for `worker/` + `shared/`, `tsconfig.client.json` for `src/` + `shared/`) because they target different lib sets (Cloudflare Workers types vs. DOM) — `npm run typecheck` runs both. `npm run deploy` requires being logged in to Cloudflare (`npx wrangler login`) and an R2 bucket named `dansmahotte-item-images` (created automatically in CI, see `.github/workflows/deploy.yml`).
+There are two separate `tsconfig` projects (`tsconfig.worker.json` for `worker/` + `shared/`, `tsconfig.client.json` for `src/` + `shared/`) because they target different lib sets (Cloudflare Workers types vs. DOM) — `npm run typecheck` runs both. `npm run deploy` requires being logged in to Cloudflare (`npx cf auth login`) and an R2 bucket named `dansmahotte-item-images` (created automatically in CI, see `.github/workflows/deploy.yml`).
+
+Cloudflare config lives in `cloudflare.config.ts` (`@cloudflare/vite-plugin` 2.x; `wrangler` can no longer deploy this build). `ListRoom` is declared in `exports`, not in Wrangler `migrations`: once deployed this way there is no going back, nor rollback to an earlier version. `ci.yml` and `pages.yml` copy the built client into `dist/client` because upload actions skip hidden directories.
 
 ## Architecture
 
