@@ -24,20 +24,23 @@ test("le thème choisi persiste après un rechargement", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
 
-  await page.click("#theme-toggle");
+  await page.click("[data-preferences]");
+  await page.getByRole("radio", { name: "Clair" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-  await page.click("#theme-toggle");
+  await page.click("[data-preferences]");
+  await expect(page.getByRole("radio", { name: "Clair" })).toBeChecked();
+  await page.getByRole("radio", { name: "Sombre" }).check();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
 test("les réglages d'accessibilité s'appliquent immédiatement et persistent après un rechargement", async ({ page }) => {
   await page.goto("/");
-  await page.click("#btn-accessibility");
-  await expect(page.locator(".accessibility-modal")).toBeVisible();
+  await page.click("[data-preferences]");
+  await expect(page.locator(".preferences-modal")).toBeVisible();
   await expect(page.locator("html")).not.toHaveAttribute("data-large-text", /.*/);
   await expect(page.locator("html")).not.toHaveAttribute("data-high-contrast", /.*/);
   await expect(page.locator("html")).not.toHaveAttribute("data-reduce-motion", /.*/);
@@ -50,7 +53,7 @@ test("les réglages d'accessibilité s'appliquent immédiatement et persistent a
   await expect(page.locator("html")).toHaveAttribute("data-reduce-motion", "");
 
   await page.click(".modal-close");
-  await expect(page.locator(".accessibility-modal")).toHaveCount(0);
+  await expect(page.locator(".preferences-modal")).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-large-text", "");
@@ -62,8 +65,7 @@ test("les réglages d'accessibilité s'appliquent immédiatement et persistent a
   await page.click("#create-form button[type=submit]");
   await page.waitForURL(/\/l\//);
   await expect(page.locator(".conn-dot")).toHaveClass(/online/, { timeout: 10_000 });
-  await page.click("#btn-menu");
-  await page.click('[data-action="accessibility"]');
+  await page.click("[data-preferences]");
   await expect(page.locator('input[data-key="largeText"]')).toBeChecked();
   await page.locator('input[data-key="largeText"]').uncheck();
   await expect(page.locator("html")).not.toHaveAttribute("data-large-text", /.*/);

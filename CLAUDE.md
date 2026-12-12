@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Design
 
+Thème et accessibilité : un seul bouton en haut à droite de chaque écran (`src/components/preferencesModal.ts`), jamais dans le menu ni flottant en bas.
+
 L'apparence suit la famille douzeEnsemble, dont la référence est le `DESIGN.md` du dépôt `Website` : neutres communs, un seul accent (sarcelle, `--accent` / `--primary` dans `src/style.css`), titres en Bricolage Grotesque auto-hébergée (`src/fonts/`), cartes à filet supérieur, boutons pilule (rempli pour la seule action principale), préférences en bas à droite, monogramme « dE » sur l'accueil (`public/monogramme.svg`). Une couleur se déclare une seule fois avec `light-dark()`.
 
 ## Project
@@ -82,7 +84,7 @@ Theme, item sort order, hide-checked, hidden recipients, and accessibility setti
 
 ### Modals
 
-Self-contained `openXModal()` functions in `src/components/` (`shareModal.ts`, `accessibilityModal.ts`) render into the DOM, wire their own listeners, and clean up on close — callable from both the home and list views. Shared conventions: `.modal-overlay`/`.modal` CSS classes, `trapFocus()` (`src/lib/focusTrap.ts`) for keyboard accessibility, Escape-to-close, click-outside-to-close.
+Self-contained `openXModal()` functions in `src/components/` (`shareModal.ts`, `preferencesModal.ts`) render into the DOM, wire their own listeners, and clean up on close — callable from both the home and list views. Shared conventions: `.modal-overlay`/`.modal` CSS classes, `trapFocus()` (`src/lib/focusTrap.ts`) for keyboard accessibility, Escape-to-close, click-outside-to-close.
 
 ### Undo
 

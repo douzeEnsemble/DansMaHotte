@@ -73,8 +73,11 @@ vi.mock("../components/shareModal", () => ({ openShareModal: (...a: unknown[]) =
 const openCompactShareModal = vi.fn();
 vi.mock("../components/compactShareModal", () => ({ openCompactShareModal: (...a: unknown[]) => openCompactShareModal(...a) }));
 
-const openAccessibilityModal = vi.fn();
-vi.mock("../components/accessibilityModal", () => ({ openAccessibilityModal: () => openAccessibilityModal() }));
+const openPreferencesModal = vi.fn();
+vi.mock("../components/preferencesModal", async (original) => ({
+  ...(await original<typeof import("../components/preferencesModal")>()),
+  openPreferencesModal: () => openPreferencesModal(),
+}));
 
 const exportListState = vi.fn();
 vi.mock("../lib/importExport", async (importOriginal) => {
@@ -568,25 +571,10 @@ describe("mountListView", () => {
         expect(panel.hidden).toBe(true);
       });
 
-      it("le thème : icône et libellé, mis à jour au clic", async () => {
-        const labels: string[] = [];
-        for (const theme of ["system", "light", "dark"]) {
-          localStorage.setItem("dmh:theme", theme);
-          cleanup?.();
-          await mount();
-          const btn = root.querySelector('[data-action="theme"]') as HTMLElement;
-          expect(btn.querySelector("svg")).not.toBeNull();
-          labels.push(btn.innerHTML.replace(/\s+/g, " "));
-        }
-        expect(new Set(labels).size).toBe(3);
-
-        localStorage.setItem("dmh:theme", "system");
-        cleanup?.();
+      it("le bouton des réglages, dans l'en-tête, ouvre le panneau", async () => {
         await mount();
-        const btn = root.querySelector('[data-action="theme"]') as HTMLElement;
-        expect(btn.textContent).toContain("Thème : Auto");
-        btn.click();
-        expect(btn.textContent).toContain("Thème : Clair");
+        (root.querySelector(".list-header [data-preferences]") as HTMLButtonElement).click();
+        expect(openPreferencesModal).toHaveBeenCalledTimes(1);
       });
 
       it("le tri des cadeaux : manuel → alphabétique → prix, libellé mis à jour et liste retriée", async () => {
@@ -619,12 +607,6 @@ describe("mountListView", () => {
         ];
         await mount(sampleState({ items }));
         expect(names()).toEqual(["Abeille", "Zèbre", "Dauphin", "Yack"]);
-      });
-
-      it("l'accessibilité ouvre sa modale", async () => {
-        await mount();
-        openMenuAction("accessibility");
-        expect(openAccessibilityModal).toHaveBeenCalledOnce();
       });
 
       it("le partage transmet code, nom et trois actions", async () => {

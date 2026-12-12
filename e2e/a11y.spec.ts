@@ -37,12 +37,12 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await violations(page)).toEqual([]);
     });
 
-    test("axe : menu et réglages d'accessibilité ouverts", async ({ page }) => {
+    test("axe : menu, puis apparence et accessibilité", async ({ page }) => {
       await creerListe(page);
       await page.click("#btn-menu");
       expect(await violations(page)).toEqual([]);
-      await page.click('[data-action="accessibility"]');
-      await expect(page.locator(".accessibility-modal")).toBeVisible();
+      await page.click("[data-preferences]");
+      await expect(page.locator(".preferences-modal")).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
   });
