@@ -473,12 +473,11 @@ test("le statut d'un cadeau se choisit dans un petit menu, sans changer l'ordre 
   await expect(livreStatus).toHaveText("Commandé");
 });
 
-test("changer le statut s'affiche immédiatement, sans attendre la confirmation serveur", async ({ page }) => {
+test("changer le statut n'est affiché qu'une fois confirmé par le serveur", async ({ page }) => {
   // Retarde artificiellement tous les messages entrants (serveur -> page) le
-  // temps du test, mais laisse circuler ceux sortants (page -> serveur)
-  // sans délai : si le badge de statut n'apparaissait qu'après l'aller-
-  // retour serveur (comme avant la mise à jour optimiste), l'assertion au
-  // timeout court ci-dessous échouerait.
+  // temps du test, mais laisse circuler ceux sortants (page -> serveur) : le
+  // client n'anticipe rien, le statut ne change que lorsque le serveur renvoie
+  // l'état (DATA-01).
   await page.routeWebSocket(
     (url) => url.pathname.endsWith("/ws"),
     (ws) => {
@@ -502,7 +501,9 @@ test("changer le statut s'affiche immédiatement, sans attendre la confirmation 
   await expect(statusBtn).toHaveText("Idée");
   await statusBtn.click();
   await page.locator(".status-picker .status-pill", { hasText: "Acheté" }).click();
-  await expect(statusBtn).toHaveText("Acheté", { timeout: 400 });
+  await page.waitForTimeout(500);
+  await expect(statusBtn).toHaveText("Idée");
+  await expect(statusBtn).toHaveText("Acheté", { timeout: 10_000 });
 });
 
 test("cliquer le badge de statut referme le menu s'il était déjà ouvert, et cliquer ailleurs le referme aussi", async ({ page }) => {
