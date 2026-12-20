@@ -52,7 +52,7 @@ export const targets = {
   'src/views/list.ts:681-850': ['src/views/list.test.ts'],
   'src/views/list.ts:851-1020': ['src/views/list.test.ts'],
   'src/views/list.ts:1021-1190': ['src/views/list.test.ts'],
-  'src/views/list.ts:1191-1348': ['src/views/list.test.ts'],
+  'src/views/list.ts:1191-1387': ['src/views/list.test.ts'],
 };
 
 const selected = process.env.MUTATE ? process.env.MUTATE.split(',') : Object.keys(targets);

@@ -129,6 +129,7 @@ function openImageLightbox(url: string, alt: string, onDelete: () => void): void
 
 export function mountListView(root: HTMLElement, code: string, navigate: (path: string) => void): () => void {
   let state: ListState | null = getCachedListState(code);
+  let disposed = false;
   let connected = false;
   // Seul l'état « aucune liste disponible » (state nul) affiche l'écran de
   // chargement ou d'erreur (voir render()) : les valeurs initiales de ces deux
@@ -223,8 +224,54 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
     el.querySelector("button")!.addEventListener("click", undoLast);
   }
 
+  /** DATA-03 : le serveur est garant du statut. Après l'envoi, on contrôle
+   * que l'état reçu porte bien le statut demandé ; s'il ne l'a pas après
+   * SYNC_CHECK_MS (l'état d'un autre appareil peut arriver avant le nôtre),
+   * on prévient l'utilisateur et on lui permet de renvoyer. Seule la
+   * dernière demande pour un cadeau compte. */
+  const SYNC_CHECK_MS = 3000;
+  const intendedStatus = new Map<string, GiftStatus>();
+
+  function expectStatus(itemId: string, status: GiftStatus): void {
+    intendedStatus.set(itemId, status);
+    conn.send({ type: "updateItem", id: itemId, status });
+    setTimeout(() => {
+      if (disposed || intendedStatus.get(itemId) !== status) return;
+      const item = state!.items.find((i) => i.id === itemId);
+      if (item && item.status !== status) showSyncAlert(item.name, status, itemId);
+    }, SYNC_CHECK_MS);
+  }
+
+  function showSyncAlert(name: string, status: GiftStatus, itemId: string): void {
+    document.getElementById("sync-alert")?.remove();
+    const el = document.createElement("div");
+    el.id = "sync-alert";
+    el.className = "undo-toast";
+    el.setAttribute("role", "alert");
+    el.dataset.itemId = itemId;
+    el.dataset.status = status;
+    const text = document.createElement("span");
+    text.textContent = `« ${name} » n'a pas pris le statut « ${GIFT_STATUS_LABELS[status]} ».`;
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.textContent = "Renvoyer";
+    retry.addEventListener("click", () => {
+      el.remove();
+      expectStatus(itemId, status);
+    });
+    el.append(text, retry);
+    document.body.appendChild(el);
+  }
+
+  /** L'alerte affichée tombe dès qu'un état porte le statut attendu. */
+  function dismissSyncAlertIfConfirmed(next: ListState): void {
+    const alert = document.getElementById("sync-alert");
+    if (alert && next.items.find((i) => i.id === alert.dataset.itemId)?.status === alert.dataset.status) alert.remove();
+  }
+
   function onStateUpdate(next: ListState) {
     state = next;
+    dismissSyncAlertIfConfirmed(next);
     notFound = false;
     cacheListState(next);
     // Pas touchRecentList ici : cette fonction tourne à chaque diffusion
@@ -726,15 +773,13 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
     panel.querySelectorAll<HTMLButtonElement>(".status-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
         const status = pill.dataset.status as GiftStatus;
-        // Mise à jour optimiste : sans elle, le badge n'apparaît qu'après
-        // l'aller-retour serveur. L'état reçu en confirmation écrasera de
-        // toute façon cette valeur locale (voir onStateUpdate).
-        item.status = status;
-        item.checked = status === "emballe";
-        if (item.checked) navigator.vibrate?.(10);
-        // renderRecipients() referme le menu avant de redessiner la liste.
-        renderRecipients();
-        conn.send({ type: "updateItem", id: item.id, status });
+        // Aucun état local anticipé : le badge et la case « emballé » ne
+        // changent que lorsque le serveur renvoie l'état (DATA-01, il est
+        // seul à dériver `checked` du statut). On contrôle ensuite qu'il a
+        // bien retenu ce statut (DATA-03, voir expectStatus).
+        if (status === "emballe") navigator.vibrate?.(10);
+        closeStatusPicker();
+        expectStatus(item.id, status);
       });
     });
 
@@ -1321,6 +1366,8 @@ export function mountListView(root: HTMLElement, code: string, navigate: (path: 
   }
 
   return () => {
+    disposed = true;
+    document.getElementById("sync-alert")?.remove();
     conn.disconnect();
     disposeItemDnd?.();
     disposeRecipientDnd?.();
