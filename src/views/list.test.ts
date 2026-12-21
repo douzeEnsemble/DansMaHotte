@@ -19,6 +19,8 @@ const { FakeListConnection, fakeConnectionInstances } = vi.hoisted(() => {
     private stateListeners: Listener<unknown>[] = [];
     private errorListeners: Listener<unknown>[] = [];
     private connListeners: Listener<unknown>[] = [];
+    private unconfirmedListeners: Listener<unknown>[] = [];
+    private confirmedListeners: Listener<unknown>[] = [];
 
     constructor(public code: string) {
       instances.push(this);
@@ -34,6 +36,20 @@ const { FakeListConnection, fakeConnectionInstances } = vi.hoisted(() => {
     onConnectionChange(l: Listener<unknown>) {
       this.connListeners.push(l);
       return () => (this.connListeners = this.connListeners.filter((x) => x !== l));
+    }
+    onUnconfirmed(l: Listener<unknown>) {
+      this.unconfirmedListeners.push(l);
+      return () => {};
+    }
+    onConfirmed(l: Listener<unknown>) {
+      this.confirmedListeners.push(l);
+      return () => {};
+    }
+    emitUnconfirmed(u: unknown) {
+      for (const l of [...this.unconfirmedListeners]) l(u);
+    }
+    emitConfirmed(k: unknown) {
+      for (const l of [...this.confirmedListeners]) l(k);
     }
     emitState(s: unknown) {
       for (const l of [...this.stateListeners]) l(s);
@@ -361,6 +377,20 @@ describe("mountListView", () => {
       const conn = await mount();
       root.innerHTML = "<div>autre vue</div>";
       expect(() => conn.emitConnection(true)).not.toThrow();
+    });
+
+    it("une donnée non enregistrée s'affiche en alerte avec « Renvoyer », retirée au nettoyage", async () => {
+      const conn = await mount();
+      const retry = vi.fn();
+      conn.emitUnconfirmed({ key: "renameList", label: "Le nom de la liste n'a pas été enregistré.", retry });
+      const alert = document.querySelector(".unconfirmed-alerts p")!;
+      expect(alert.getAttribute("role")).toBe("alert");
+      (alert.querySelector("button") as HTMLButtonElement).click();
+      expect(retry).toHaveBeenCalledTimes(1);
+      conn.emitConfirmed("renameList");
+      expect(document.querySelector(".unconfirmed-alerts p")).toBeNull();
+      cleanup();
+      expect(document.querySelector(".unconfirmed-alerts")).toBeNull();
     });
 
     it("une erreur du serveur s'affiche en toast visible puis disparaît", async () => {
@@ -1335,122 +1365,10 @@ describe("mountListView", () => {
         expect(errors).not.toHaveBeenCalled();
       });
 
-      describe("contrôle du statut enregistré (DATA-03)", () => {
-        beforeEach(() => vi.useFakeTimers());
-        afterEach(() => vi.useRealTimers());
-
-        it("un état qui porte le statut demandé ne déclenche aucune alerte", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          conn.emitState(sampleState({ items: [makeItem({ id: "i1", status: "achete" }), makeItem({ id: "i2" })] }));
-          vi.advanceTimersByTime(5000);
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("un état d'un autre appareil arrivé avant le nôtre ne déclenche pas d'alerte", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          conn.emitState(sampleState({ name: "Autre", items: [makeItem({ id: "i1" }), makeItem({ id: "i2" })] }));
-          vi.advanceTimersByTime(2000);
-          conn.emitState(sampleState({ items: [makeItem({ id: "i1", status: "achete" }), makeItem({ id: "i2" })] }));
-          vi.advanceTimersByTime(5000);
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("sans le statut demandé après 3 s, prévient et permet de renvoyer", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(2999);
-          expect(document.getElementById("sync-alert")).toBeNull();
-          vi.advanceTimersByTime(1);
-          const alert = document.getElementById("sync-alert")!;
-          expect(alert.getAttribute("role")).toBe("alert");
-          expect(alert.className).toBe("undo-toast");
-          expect(alert.querySelector("button")!.type).toBe("button");
-          expect(alert.querySelector("button")!.textContent).toBe("Renvoyer");
-          expect(alert.querySelector("span")!.textContent).toBe("« Livre » n'a pas pris le statut « Acheté ».");
-          (conn.send as ReturnType<typeof vi.fn>).mockClear();
-          (alert.querySelector("button") as HTMLButtonElement).click();
-          expect(document.getElementById("sync-alert")).toBeNull();
-          expect(conn.send).toHaveBeenCalledWith({ type: "updateItem", id: "i1", status: "achete" });
-        });
-
-        it("le renvoi est lui aussi contrôlé, et une confirmation retire l'alerte", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(3000);
-          (document.querySelector("#sync-alert button") as HTMLButtonElement).click();
-          vi.advanceTimersByTime(3000);
-          expect(document.getElementById("sync-alert")).not.toBeNull();
-          conn.emitState(sampleState({ items: [makeItem({ id: "i1", status: "achete" }), makeItem({ id: "i2" })] }));
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("l'alerte reste tant qu'aucun état ne porte le statut, même si le cadeau a disparu", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(3000);
-          conn.emitState(sampleState({ items: [makeItem({ id: "i1" }), makeItem({ id: "i2" })] }));
-          expect(document.getElementById("sync-alert")).not.toBeNull();
-          conn.emitState(sampleState({ items: [makeItem({ id: "i2", status: "achete" }), makeItem({ id: "i1" })] }));
-          expect(document.getElementById("sync-alert")).not.toBeNull();
-          conn.emitState(sampleState({ items: [makeItem({ id: "i2" })] }));
-          expect(document.getElementById("sync-alert")).not.toBeNull();
-        });
-
-        it("une seule alerte à la fois", async () => {
-          const { panel } = await openPicker();
-          vi.advanceTimersByTime(1); // le menu pose ses écouteurs un tick plus tard
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(3000);
-          expect(document.querySelectorAll("#sync-alert")).toHaveLength(1);
-          (rowOf("i1").querySelector(".item-status") as HTMLButtonElement).click();
-          vi.advanceTimersByTime(1);
-          (document.querySelector('[data-status="sur"]') as HTMLElement).click();
-          vi.advanceTimersByTime(3000);
-          expect(document.querySelectorAll("#sync-alert")).toHaveLength(1);
-          expect(document.querySelector("#sync-alert span")!.textContent).toContain("« De sûr »");
-        });
-
-        it("quitter la vue retire l'alerte affichée", async () => {
-          const { panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(3000);
-          expect(document.getElementById("sync-alert")).not.toBeNull();
-          cleanup!();
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("quitter la vue annule le contrôle en attente", async () => {
-          const { panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          cleanup!();
-          vi.advanceTimersByTime(5000);
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("un cadeau supprimé entre-temps ne déclenche pas d'alerte", async () => {
-          const { conn, panel } = await openPicker();
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          conn.emitState(sampleState({ items: [makeItem({ id: "i2" })] }));
-          vi.advanceTimersByTime(5000);
-          expect(document.getElementById("sync-alert")).toBeNull();
-        });
-
-        it("un second clic avant la fin du contrôle remplace le premier", async () => {
-          const { panel } = await openPicker();
-          vi.advanceTimersByTime(1); // le menu pose ses écouteurs un tick plus tard
-          (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
-          vi.advanceTimersByTime(1000);
-          (rowOf("i1").querySelector(".item-status") as HTMLButtonElement).click();
-          vi.advanceTimersByTime(1);
-          (document.querySelector('[data-status="sur"]') as HTMLElement).click();
-          vi.advanceTimersByTime(2500); // le contrôle du premier envoi tombe, il est périmé
-          expect(document.getElementById("sync-alert")).toBeNull();
-          vi.advanceTimersByTime(1000);
-          expect(document.querySelectorAll("#sync-alert")).toHaveLength(1);
-          expect(document.querySelector("#sync-alert span")!.textContent).toContain("« De sûr »");
-        });
+      it("un clic sur un statut l'envoie au serveur sans rien changer localement", async () => {
+        const { conn, panel } = await openPicker();
+        (panel.querySelector('[data-status="achete"]') as HTMLElement).click();
+        expect(conn.send).toHaveBeenCalledWith({ type: "updateItem", id: "i1", status: "achete" });
       });
 
       it("re-cliquer le même badge referme le menu", async () => {

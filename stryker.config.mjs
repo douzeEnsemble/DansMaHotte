@@ -38,6 +38,8 @@ export const targets = {
   'src/lib/syncWorker.ts': ['src/lib/syncWorker.test.ts'],
   'src/lib/theme.ts': ['src/lib/theme.test.ts'],
   'src/lib/ws.ts': ['src/lib/ws.test.ts'],
+  'src/lib/expectation.ts': ['src/lib/expectation.test.ts'],
+  'src/components/unconfirmedAlerts.ts': ['src/components/unconfirmedAlerts.test.ts'],
   'src/components/preferencesModal.ts': ['src/components/preferencesModal.test.ts'],
   'src/components/compactShareModal.ts': ['src/components/compactShareModal.test.ts'],
   'src/components/pwaBanner.ts': ['src/components/pwaBanner.test.ts'],
@@ -52,7 +54,7 @@ export const targets = {
   'src/views/list.ts:681-850': ['src/views/list.test.ts'],
   'src/views/list.ts:851-1020': ['src/views/list.test.ts'],
   'src/views/list.ts:1021-1190': ['src/views/list.test.ts'],
-  'src/views/list.ts:1191-1387': ['src/views/list.test.ts'],
+  'src/views/list.ts:1191-1335': ['src/views/list.test.ts'],
 };
 
 const selected = process.env.MUTATE ? process.env.MUTATE.split(',') : Object.keys(targets);
